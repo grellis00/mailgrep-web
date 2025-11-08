@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Mailgrep-web</title>
+
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box}
+    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f5f5f5;padding:20px}
+    .container{max-width:1200px;margin:0 auto;background:#fff;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.1);overflow:hidden}
+
+    /* HEADER */
+    .header{background:#2563eb;color:#fff;padding:16px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+    .header h1{font-size:22px;margin:0;display:flex;align-items:center;gap:8px}
+
+    /* BADGE */
+    .badge{display:inline-flex;align-items:center;gap:8px;background:#1e40af;padding:6px 10px;border-radius:999px;font-size:12px}
+    .dot{width:8px;height:8px;border-radius:999px;background:#22c55e;box-shadow:0 0 0 0 rgba(34,197,94,.8);animation:pulse 1.5s infinite}
+    .dot.yellow{background:#ca8a04;animation:none}
+    .dot.red{background:#dc2626;animation:none}
+    @keyframes pulse{to{box-shadow:0 0 0 10px rgba(34,197,94,0)}}
+
+    /* CONNECTION FORM */
+    .connection-form{background:#f8fafc;padding:20px;border-bottom:1px solid #e2e8f0}
+    .form-row{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+    input,select{width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px}
+    button{padding:10px 20px;background:#2563eb;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:14px;font-weight:600}
+    button:hover{background:#1d4ed8}
+    button:disabled{background:#94a3b8;cursor:not-allowed}
+    .btn-danger{background:#dc2626}
+    .btn-danger:hover{background:#b91c1c}
+
+    /* CONTROLS */
+    .controls{padding:16px 20px;border-bottom:1px solid #e2e8f0;display:none}
+    .controls.active{display:block}
+    .controls-row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px}
+    .field{display:flex;flex-direction:column;gap:6px;min-width:200px;flex:1}
+    .field label{font-size:12px;color:#475569;padding-left:4px}
+    .search-input-wrap{position:relative;flex:3;min-width:320px}
+    .search-input-wrap input{padding-right:32px}
+    .search-icon{position:absolute;right:10px;top:50%;transform:translateY(-50%);color:#94a3b8;pointer-events:none}
+    .actions-right{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
+    .hint{font-size:12px;color:#64748b;margin-top:6px}
+
+    /* CONTENT */
+    .content{padding:20px;min-height:400px}
+    .status{padding:10px 20px;margin-bottom:10px;border-radius:6px;font-size:14px}
+    .status.success{background:#dcfce7;color:#166534;border:1px solid #bbf7d0}
+    .status.error{background:#fee2e2;color:#991b1b;border:1px solid #fecaca}
+    .status.info{background:#dbeafe;color:#1e40af;border:1px solid #bfdbfe}
+
+    /* FOLDER LIST */
+    .folder-toolbar{display:flex;gap:10px;margin-bottom:10px;align-items:center;flex-wrap:wrap}
+    .folder-list{list-style:none}
+    .folder-item{padding:12px 15px;border-bottom:1px solid #e2e8f0;display:flex;gap:12px;align-items:center}
+    .folder-item:hover{background:#f8fafc}
+    .folder-item input{width:18px;height:18px;cursor:pointer;flex-shrink:0;accent-color:#2563eb}
+    .folder-row{display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;flex:1}
+    .folder-name{font-weight:600;color:#1e293b}
+    .folder-count{background:#e2e8f0;color:#475569;padding:4px 12px;border-radius:12px;font-size:12px;font-weight:700}
+
+    /* EMAIL LIST */
+    .email-item{padding:15px;border-bottom:1px solid #e2e8f0;display:flex;gap:12px;align-items:flex-start}
+    .email-item:hover{background:#f8fafc}
+    .email-checkbox{width:18px;height:18px;cursor:pointer;accent-color:#2563eb}
+    .email-content{flex:1}
+    .email-from{font-weight:600;margin-bottom:4px;color:#1e293b}
+    .email-subject{color:#475569;margin-bottom:4px}
+    .email-date{font-size:12px;color:#94a3b8}
+    .back-button{background:#64748b;margin-bottom:15px}
+    .back-button:hover{background:#475569}
+
+    /* MODAL */
+    .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:2000}
+    .modal{width:min(900px,92vw);max-height:90vh;background:#fff;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.25);display:flex;flex-direction:column;overflow:hidden}
+    .modal-header{padding:14px 16px;border-bottom:1px solid #e2e8f0;background:#f8fafc;display:flex;justify-content:space-between}
+    .modal-close{background:none;border:none;font-size:20px;cursor:pointer}
+    .modal-body{padding:0;overflow:auto}
+    .modal-section{padding:12px 16px;border-bottom:1px solid #e2e8f0}
+    .modal-meta{font-size:13px;color:#334155}
+    .modal-pre{white-space:pre-wrap;font-family:Consolas,monospace;padding:12px 16px;color:#0f172a;font-size:13px}
+
+    /* PROGRESS */
+    .progress-container{margin:15px 0;padding:15px;background:#f8fafc;border-radius:8px;border:1px solid #e2e8f0}
+    .progress-text{font-size:14px;color:#475569;margin-bottom:8px;display:flex;justify-content:space-between}
+    .progress-bar-container{background:#e2e8f0;height:8px;border-radius:4px;overflow:hidden}
+    .progress-bar{background:linear-gradient(90deg,#2563eb,#3b82f6);height:100%;border-radius:4px;transition:width .3s ease}
+
+  </style>
+</head>
+
+<body>
+  <div class="container">
+
+    <!-- HEADER -->
+    <div class="header">
+      <h1>📧 Mailgrep-web</h1>
+      <div class="badge" id="statusBadge">
+        <span class="dot red" id="statusDot"></span>
+        <span id="badgeText">Disconnected</span>
+      </div>
+    </div>
+
+    <!-- CONNECTION -->
+    <div class="connection-form">
+      <div class="form-row">
+        <input id="email" type="email" placeholder="Email address"/>
+        <input id="password" type="password" placeholder="Password"/>
+        <input id="host" type="text" placeholder="IMAP host (e.g., imap.gmail.com)"/>
+        <input id="port" type="number" value="993" placeholder="993"/>
+        <button id="connectBtn" data-action="connect">Connect</button>
+        <button id="disconnectBtn" data-action="disconnect" style="display:none;">Disconnect</button>
+      </div>
+    </div>
+
+    <!-- CONTROLS -->
+    <div class="controls" id="controls">
+
+      <!-- Row 1 -->
+      <div class="controls-row">
+        <div class="field" style="max-width:220px;">
+          <label>Search scope</label>
+          <select id="searchScope">
+            <option value="all">All</option>
+            <option value="email">Email Address</option>
+            <option value="subject">Subject</option>
+            <option value="body">Body</option>
+          </select>
+        </div>
+
+        <div class="search-input-wrap field">
+          <label>Query</label>
+          <input id="searchInput" type="text" placeholder="Search (regex auto-detected: /foo/i or glob: *.com)…"/>
+          <span class="search-icon">🔍</span>
+        </div>
+      </div>
+
+      <!-- Row 2 -->
+      <div class="controls-row">
+        <div class="field" style="max-width:200px;">
+          <label>Pattern mode</label>
+          <label style="display:flex;align-items:center;gap:6px;">
+            <input id="regexMode" type="checkbox" checked/> Regex
+          </label>
+        </div>
+
+        <div class="field" style="max-width:260px;">
+          <label>Group by</label>
+          <select id="groupMode">
+            <option value="sender">Sender</option>
+            <option value="subject">Subject</option>
+          </select>
+        </div>
+
+        <div class="field" style="max-width:200px;">
+          <label>Sort</label>
+          <select id="sortMode">
+            <option value="alpha">A–Z</option>
+            <option value="count">Count</option>
+            <option value="date">Date</option>
+          </select>
+        </div>
+
+        <div class="actions-right">
+          <button data-action="load">Load Emails</button>
+          <button data-action="refresh">Force Refresh</button>
+        </div>
+      </div>
+
+      <div class="hint">
+        Regex auto-detected via <code>/pattern/flags</code>. With <b>Regex</b> ON, plain text supports globs like <code>*.com</code>.
+      </div>
+    </div>
+
+    <div class="content" id="content">
+      <div class="status info">👆 Enter your IMAP credentials above to get started</div>
+    </div>
+
+  </div>
+
+<script>
+/* ============================================================================
+   GLOBAL STATE
+============================================================================ */
+let emails = [];
+let filteredEmails = [];
+let selectedEmails = new Set();
+let selectedFolders = new Set();
+let currentView = 'folders';
+let currentFolder = null;
+let searchTerm = '';
+let eventSource = null;
+
+/* ============================================================================
+   STATUS BADGE
+============================================================================ */
+const badge = document.getElementById('statusBadge');
+const badgeText = document.getElementById('badgeText');
+const statusDot = document.getElementById('statusDot');
+let connected = false;
+
+function badgeIdle() {
+  if (connected) {
+    badgeText.textContent = "Connected";
+    statusDot.className = "dot";   // green
+  } else {
+    badgeText.textContent = "Disconnected";
+    statusDot.className = "dot red";
+  }
+}
+
+function badgeBusy(msg) {
+  badgeText.textContent = msg;
+  statusDot.className = "dot yellow";
+}
+
+/* ============================================================================
+   HELPER FUNCTIONS
+============================================================================ */
+function escapeHtml(str) {
+  const div = document.createElement("div");
+  div.textContent = str ?? "";
+  return div.innerHTML;
+}
+
+function escapeRegex(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function globToRegex(glob) {
+  // Escape metacharacters, then convert "*" to ".*"
+  return escapeRegex(glob).replace(/\\\*/g, ".*");
+}
+
+function stripHtml(html) {
+  const d = document.createElement("div");
+  d.innerHTML = html || "";
+  return (d.textContent || d.innerText || "").trim();
+}
+
+function fieldsForScope(email, scope) {
+  const bundle = {
+    email: [email.fromEmail || "", email.from || ""],
+    subject: [email.subject || ""],
+    body: [email.text || "", email.textFull || ""]
+  };
+  if (scope === "email") return bundle.email;
+  if (scope === "subject") return bundle.subject;
+  if (scope === "body") return bundle.body;
+  return [...bundle.email, ...bundle.subject, ...bundle.body];
+}
+
+/* ============================================================================
+   SSE PROGRESS HANDLER
+============================================================================ */
+function initProgressStream() {
+  if (eventSource) eventSource.close();
+
+  eventSource = new EventSource("/api/progress");
+
+  eventSource.onmessage = (evt) => {
+    const data = JSON.parse(evt.data);
+
+    // Reflect in badge
+    if (["opening", "searching", "downloading"].includes(data.stage)) {
+      badgeBusy(data.message);
+    }
+    if (data.stage === "complete" || data.stage === "error") {
+      badgeIdle();
+    }
+
+    handleProgress(data);
+  };
+
+  eventSource.onerror = () => {
+    console.log("SSE connection error");
+  };
+}
+
+/* ============================================================================
+   PROGRESS UI
+============================================================================ */
+function handleProgress(data) {
+  const { stage, message, total, current } = data;
+  let html = "";
+
+  if (stage === "opening" || stage === "searching") {
+    html = `
+      <div class="progress-container">
+        <div class="progress-text">
+          <span>${message}</span>
+        </div>
+      </div>`;
+  }
+  else if (stage === "downloading" && total) {
+    const pct = Math.round((current / total) * 100);
+    html = `
+      <div class="progress-container">
+        <div class="progress-text">
+          <span>${message}</span>
+          <span>${pct}%</span>
+        </div>
+        <div class="progress-bar-container">
+          <div class="progress-bar" style="width:${pct}%"></div>
+        </div>
+      </div>`;
+  }
+  else if (stage === "complete") {
+    showStatus(message, "success");
+    return;
+  }
+  else if (stage === "error") {
+    showStatus("Error: " + message, "error");
+    return;
+  }
+
+  const existing = document.querySelector(".progress-container");
+  if (existing) {
+    existing.outerHTML = html;
+  } else {
+    document.getElementById("content").insertAdjacentHTML("afterbegin", html);
+  }
+}
+
+/* ============================================================================
+   CONNECTION HANDLERS
+============================================================================ */
+document.addEventListener("DOMContentLoaded", () => {
+  initProgressStream();
+  badgeIdle();
+
+  document.querySelector('[data-action="connect"]').onclick = connectImap;
+  document.querySelector('[data-action="disconnect"]').onclick = disconnectImap;
+  document.querySelector('[data-action="load"]').onclick = () => fetchEmails(false);
+  document.querySelector('[data-action="refresh"]').onclick = () => fetchEmails(true);
+
+  document.getElementById("searchInput").oninput = handleSearch;
+  document.getElementById("regexMode").onchange = handleSearch;
+
+  document.getElementById("sortMode").onchange = updateView;
+  document.getElementById("groupMode").onchange = updateView;
+});
+
+/* --- CONNECT --- */
+async function connectImap() {
+  const email = document.getElementById("email").value;
+  const password = document.getElementById("password").value;
+  const host = document.getElementById("host").value;
+  const port = document.getElementById("port").value;
+
+  if (!email || !password || !host) {
+    showStatus("Please fill all fields", "error");
+    return;
+  }
+
+  const btn = document.getElementById("connectBtn");
+  btn.disabled = true;
+  badgeBusy("Connecting...");
+  showStatus("Connecting to IMAP server...", "info");
+
+  try {
+    const resp = await fetch("/api/connect", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password, host, port: parseInt(port) })
+    });
+    const data = await resp.json();
+
+    if (data.success) {
+      connected = true;
+      badgeIdle();
+      showStatus("Connected! Click Load Emails.", "success");
+
+      document.getElementById("controls").classList.add("active");
+      btn.style.display = "none";
+      document.getElementById("disconnectBtn").style.display = "block";
+    } else {
+      connected = false;
+      badgeIdle();
+      showStatus("Connection failed: " + data.error, "error");
+      btn.disabled = false;
+    }
+  } catch (err) {
+    connected = false;
+    badgeIdle();
+    showStatus("Error: " + err.message, "error");
+    btn.disabled = false;
+  }
+}
+
+/* --- DISCONNECT --- */
+async function disconnectImap() {
+  try {
+    await fetch("/api/disconnect", { method: "POST" });
+    connected = false;
+    badgeIdle();
+    showStatus("Disconnected", "info");
+
+    document.getElementById("controls").classList.remove("active");
+    const btn = document.getElementById("connectBtn");
+    btn.style.display = "block";
+    btn.disabled = false;
+
+    document.getElementById("disconnectBtn").style.display = "none";
+
+    emails = [];
+    filteredEmails = [];
+    selectedEmails.clear();
+    selectedFolders.clear();
+    searchTerm = "";
+
+    updateView();
+  } catch (e) {
+    showStatus("Error disconnecting: " + e.message, "error");
+  }
+}
+
+/* ============================================================================
+   EMAIL FETCH
+============================================================================ */
+async function fetchEmails(forceRefresh = false) {
+  const url = forceRefresh ? "/api/emails?refresh=true" : "/api/emails";
+
+  if (!forceRefresh && emails.length > 0) {
+    showStatus(`Using cached ${emails.length} emails.`, "info");
+    return;
+  }
+
+  showStatus("Searching for emails...", "info");
+  document.getElementById("content").innerHTML =
+    `<div class="loading" style="padding:40px;text-align:center;">Searching for emails...</div>`;
+
+  try {
+    const resp = await fetch(url);
+    const data = await resp.json();
+
+    if (data.success) {
+      emails = data.emails;
+      filteredEmails = emails;
+
+      const pc = document.querySelector(".progress-container");
+      if (pc) pc.remove();
+
+      updateView();
+    } else {
+      showStatus("Failed to fetch emails: " + data.error, "error");
+    }
+  } catch (err) {
+    showStatus("Error: " + err.message, "error");
+  }
+}
+
+/* ============================================================================
+   SEARCH
+============================================================================ */
+function handleSearch() {
+  const raw = document.getElementById("searchInput").value.trim();
+  const regexToggle = document.getElementById("regexMode").checked;
+  const scope = document.getElementById("searchScope").value;
+
+  if (raw === "") {
+    searchTerm = "";
+    filteredEmails = emails;
+    updateView();
+    return;
+  }
+
+  searchTerm = raw;
+
+  const slash = /^\/(.*)\/(\w*)$/.exec(raw);
+  let useRegex = false;
+  let pattern = "";
+  let flags = "i";
+
+  if (slash) {
+    useRegex = true;
+    pattern = slash[1];
+    flags = slash[2] || "i";
+  } else if (regexToggle) {
+    useRegex = true;
+    pattern = globToRegex(raw);
+  }
+
+  if (useRegex) {
+    let re;
+    try {
+      re = new RegExp(pattern, flags.includes("i") ? flags : flags + "i");
+    } catch (err) {
+      showStatus("Invalid regex: " + err.message, "error");
+      return;
+    }
+
+    filteredEmails = emails.filter(e =>
+      fieldsForScope(e, scope).some(field => re.test(field))
+    );
+  } else {
+    const needle = raw.toLowerCase();
+    filteredEmails = emails.filter(e =>
+      fieldsForScope(e, scope).some(field => field.toLowerCase().includes(needle))
+    );
+  }
+
+  updateView();
+}
+
+/* ============================================================================
+   FOLDER VIEW
+============================================================================ */
+function updateView() {
+  currentView = "folders";
+  currentFolder = null;
+  selectedEmails.clear();
+  selectedFolders.clear();
+  renderFolders();
+}
+
+function renderFolders() {
+  const groupMode = document.getElementById("groupMode").value;
+  const sortMode = document.getElementById("sortMode").value;
+
+  const grouped = {};
+  filteredEmails.forEach(e => {
+    const key = groupMode === "sender" ? e.fromEmail : e.subject;
+    (grouped[key] ??= []).push(e);
+  });
+
+  let keys = Object.keys(grouped);
+  if (sortMode === "alpha") keys.sort();
+  else if (sortMode === "count") keys.sort((a, b) => grouped[b].length - grouped[a].length);
+  else if (sortMode === "date") {
+    keys.sort((a, b) => {
+      const la = Math.max(...grouped[a].map(e => new Date(e.date).getTime()));
+      const lb = Math.max(...grouped[b].map(e => new Date(e.date).getTime()));
+      return lb - la;
+    });
+  }
+
+  const totalShown = filteredEmails.length;
+  const totalAll = emails.length;
+  const allSelected = keys.length > 0 && keys.every(k => selectedFolders.has(k));
+
+  const toolbar = `
+    <div class="folder-toolbar">
+      <label class="select-all">
+        <input type="checkbox" id="selectAllFolders" ${allSelected ? "checked" : ""}/>
+        Select All Folders
+      </label>
+      <button class="btn-danger" id="deleteFoldersBtn" ${selectedFolders.size === 0 ? "disabled" : ""}>
+        Delete Selected Folders (${selectedFolders.size})
+      </button>
+      ${
+        searchTerm
+          ? `<span class="hint">Filter active — showing ${totalShown} of ${totalAll}</span>`
+          : ""
+      }
+    </div>`;
+
+  const list = keys.length
+    ? `<ul class="folder-list">
+        ${keys
+          .map(k => {
+            const safe = escapeHtml(k);
+            const sel = selectedFolders.has(k) ? "checked" : "";
+            return `
+              <li class="folder-item">
+                <input type="checkbox" class="folder-checkbox" data-folder="${safe}" ${sel}/>
+                <div class="folder-row" data-open-folder="${safe}">
+                  <span class="folder-name">${safe}</span>
+                  <span class="folder-count">${grouped[k].length}</span>
+                </div>
+              </li>`;
+          })
+          .join("")}
+      </ul>`
+    : `<div class="status info">No emails found</div>`;
+
+  document.getElementById("content").innerHTML = toolbar + list;
+
+  // Checkbox logic
+  document.getElementById("selectAllFolders").onchange = (e) => {
+    if (e.target.checked) selectedFolders = new Set(keys);
+    else selectedFolders.clear();
+    renderFolders();
+  };
+
+  document.querySelectorAll(".folder-checkbox").forEach(cb => {
+    cb.onclick = (ev) => ev.stopPropagation();
+    cb.onchange = (ev) => {
+      const key = ev.target.dataset.folder;
+      if (ev.target.checked) selectedFolders.add(key);
+      else selectedFolders.delete(key);
+
+      document.getElementById("deleteFoldersBtn").disabled = selectedFolders.size === 0;
+      document.getElementById("deleteFoldersBtn").textContent =
+        `Delete Selected Folders (${selectedFolders.size})`;
+
+      document.getElementById("selectAllFolders").checked =
+        keys.every(k => selectedFolders.has(k));
+    };
+  });
+
+  document.querySelectorAll("[data-open-folder]").forEach(div => {
+    div.onclick = () => openFolder(div.dataset.openFolder);
+  });
+
+  document.getElementById("deleteFoldersBtn").onclick = deleteSelectedFolders;
+}
+
+/* ============================================================================
+   EMAIL VIEW
+============================================================================ */
+function openFolder(folder) {
+  currentView = "emails";
+  currentFolder = folder;
+  selectedEmails.clear();
+  renderEmails();
+}
+
+function renderEmails() {
+  const groupMode = document.getElementById("groupMode").value;
+  const key = groupMode === "sender" ? "fromEmail" : "subject";
+
+  const folderEmails = filteredEmails.filter(e => e[key] === currentFolder);
+  const allSelected = folderEmails.length && folderEmails.every(e => selectedEmails.has(e.uid));
+
+  const html = `
+    <button class="back-button" id="backBtn">← Back to Folders</button>
+    <div class="action-bar">
+      <label class="select-all"><input type="checkbox" id="selectAllEmails" ${allSelected ? "checked" : ""}/> Select All</label>
+      <button class="btn-danger" id="deleteEmailsBtn" ${selectedEmails.size === 0 ? "disabled" : ""}>
+        Delete Selected (${selectedEmails.size})
+      </button>
+    </div>
+
+    <ul class="email-list">
+      ${folderEmails
+        .map(
+          e => `
+        <li class="email-item">
+          <input type="checkbox" class="email-checkbox" data-uid="${e.uid}" ${selectedEmails.has(e.uid) ? "checked" : ""}/>
+          <div class="email-content email-click" data-uid="${e.uid}">
+            <div class="email-from">${escapeHtml(e.from)}</div>
+            <div class="email-subject">${escapeHtml(e.subject)}</div>
+            <div class="email-date">${new Date(e.date).toLocaleString()}</div>
+          </div>
+        </li>`
+        )
+        .join("")}
+    </ul>`;
+
+  document.getElementById("content").innerHTML = html;
+
+  document.getElementById("backBtn").onclick = updateView;
+
+  const boxes = [...document.querySelectorAll(".email-checkbox")];
+  const delBtn = document.getElementById("deleteEmailsBtn");
+  const selectAllCb = document.getElementById("selectAllEmails");
+
+  selectAllCb.onchange = (e) => {
+    if (e.target.checked) {
+      boxes.forEach(cb => selectedEmails.add(+cb.dataset.uid));
+    } else selectedEmails.clear();
+
+    delBtn.disabled = selectedEmails.size === 0;
+    delBtn.textContent = `Delete Selected (${selectedEmails.size})`;
+    boxes.forEach(cb => (cb.checked = e.target.checked));
+  };
+
+  boxes.forEach(cb => {
+    cb.onchange = (e) => {
+      const uid = +cb.dataset.uid;
+      if (cb.checked) selectedEmails.add(uid);
+      else selectedEmails.delete(uid);
+
+      delBtn.disabled = selectedEmails.size === 0;
+      delBtn.textContent = `Delete Selected (${selectedEmails.size})`;
+
+      selectAllCb.checked = folderEmails.every(e => selectedEmails.has(e.uid));
+    };
+  });
+
+  delBtn.onclick = deleteSelectedEmails;
+
+  // Clicking email-content opens modal
+  document.querySelectorAll(".email-content.email-click").forEach(div => {
+    div.onclick = () => {
+      const uid = +div.dataset.uid;
+      const email = folderEmails.find(e => e.uid === uid);
+      if (email) openEmailDetail(email);
+    };
+  });
+}
+
+/* ============================================================================
+   EMAIL DETAIL MODAL (plaintext only)
+============================================================================ */
+function openEmailDetail(email) {
+  const backdrop = document.createElement("div");
+  backdrop.className = "modal-backdrop";
+
+  backdrop.innerHTML = `
+    <div class="modal" role="dialog">
+      <div class="modal-header">
+        <div class="modal-title">${escapeHtml(email.subject || "(No Subject)")}</div>
+        <button class="modal-close">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="modal-section">
+          <div class="modal-meta">
+            <div><strong>From:</strong> ${escapeHtml(email.from || email.fromEmail || "")}</div>
+            <div><strong>Date:</strong> ${new Date(email.date).toLocaleString()}</div>
+          </div>
+        </div>
+
+        <pre class="modal-pre">${escapeHtml(email.textFull || email.text || "(No body)")}</pre>
+      </div>
+    </div>`;
+
+  document.body.appendChild(backdrop);
+
+  const close = () => backdrop.remove();
+
+  backdrop.onclick = (e) => {
+    if (e.target === backdrop) close();
+  };
+
+  backdrop.querySelector(".modal-close").onclick = close;
+}
+
+/* ============================================================================
+   DELETE EMAILS
+============================================================================ */
+async function deleteSelectedEmails() {
+  if (!selectedEmails.size) return;
+
+  if (!confirm(`Delete ${selectedEmails.size} email(s)? This cannot be undone.`)) return;
+
+  const uids = [...selectedEmails];
+  await performDelete(uids);
+
+  selectedEmails.clear();
+
+  const groupMode = document.getElementById("groupMode").value;
+  const key = groupMode === "sender" ? "fromEmail" : "subject";
+
+  const remaining = filteredEmails.filter(e => e[key] === currentFolder);
+
+  if (!remaining.length) updateView();
+  else renderEmails();
+}
+
+/* ============================================================================
+   DELETE FOLDERS
+============================================================================ */
+async function deleteSelectedFolders() {
+  if (!selectedFolders.size) return;
+
+  const groupMode = document.getElementById("groupMode").value;
+  const key = groupMode === "sender" ? "fromEmail" : "subject";
+
+  const uids = [];
+  filteredEmails.forEach(e => {
+    if (selectedFolders.has(e[key])) uids.push(e.uid);
+  });
+
+  if (!uids.length) return;
+
+  if (!confirm(`Delete ${uids.length} emails from ${selectedFolders.size} folder(s)? This cannot be undone.`))
+    return;
+
+  await performDelete(uids);
+
+  selectedFolders.clear();
+  updateView();
+}
+
+/* ============================================================================
+   PERFORM DELETE
+============================================================================ */
+async function performDelete(uids) {
+  showStatus("Deleting emails...", "info");
+
+  try {
+    const resp = await fetch("/api/delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ uids })
+    });
+    const data = await resp.json();
+
+    if (data.success) {
+      const delset = new Set(uids);
+      emails = emails.filter(e => !delset.has(e.uid));
+      filteredEmails = filteredEmails.filter(e => !delset.has(e.uid));
+
+      showStatus(data.message, "success");
+    } else {
+      showStatus("Delete failed: " + data.error, "error");
+    }
+  } catch (err) {
+    showStatus("Error: " + err.message, "error");
+  }
+}
+
+/* ============================================================================
+   STATUS BANNER
+============================================================================ */
+function showStatus(msg, type) {
+  const old = document.querySelector(".status");
+  if (old) old.remove();
+
+  const div = document.createElement("div");
+  div.className = "status " + type;
+  div.textContent = msg;
+
+  const content = document.getElementById("content");
+  content.insertBefore(div, content.firstChild);
+}
+
+</script>
+
+</body>
+</html>
